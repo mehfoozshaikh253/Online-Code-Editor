@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register</title>
+    <!-- Include Bootstrap CSS -->
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <!-- Include Font Awesome CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <style>
+        .tickemail, .crossemail, .tick1, .cross1, .tick2, .cross2 {
+            display: none;
+        }
+        #meter {
+            height: 10px;
+            background: #ddd;
+        }
+    </style>
+</head>
+<body>
+
+<div id="content">
+    <div class="container">
+        <div class="row">
+            <div class="col-md-12">
+                <ul class="breadcrumb">
+                    <li><a href="/">Home</a></li>
+                    <li>Register</li>
+                </ul>
+
+                {{#each errorMessages}}
+                <div class="alert alert-danger">{{this.msg}}</div>
+                {{/each}}
+
+                <div class="box">
+                    <div class="box-header text-center">
+                        <h2>Register A New Account</h2>
+                    </div>
+                    <form method="post">
+                        <div class="form-group">
+                            <label>Name</label>
+                            <input type="text" class="form-control" name="name">
+                        </div>
+                        <div class="form-group">
+                            <label>Email</label>
+                            <div class="input-group">
+                                <span class="input-group-addon">
+                                    <i class="fa fa-check tickemail"></i>
+                                    <i class="fa fa-times crossemail"></i>
+                                </span>
+                                <input type="email" class="form-control" id="email" name="email">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Password</label>
+                            <div class="input-group">
+                                <span class="input-group-addon">
+                                    <i class="fa fa-check tick1"></i>
+                                    <i class="fa fa-times cross1"></i>
+                                </span>
+                                <input type="password" class="form-control" id="password" name="password">
+                                <span class="input-group-addon">
+                                    <div id="meter_wrapper">
+                                        <span id="pass_type"></span>
+                                        <div id="meter"></div>
+                                    </div>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>Confirm Password</label>
+                            <div class="input-group">
+                                <span class="input-group-addon">
+                                    <i class="fa fa-check tick2"></i>
+                                    <i class="fa fa-times cross2"></i>
+                                </span>
+                                <input type="password" class="form-control confirm" id="confirmpassword" name="confirmpassword">
+                            </div>
+                        </div>
+                        <div class="text-center">
+                            <button type="submit" name="submit" class="btn btn-primary">
+                                <i class="fa fa-user-md"></i> Submit
+                            </button>
+                            <div>OR</div>
+                            <a href="/auth/google" class="btn btn-primary">Sign Up With Google</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Include jQuery -->
+<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+<!-- Include Bootstrap JS -->
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+
+<script>
+$(document).ready(function() {
+    $('.tickemail, .crossemail, .tick1, .cross1, .tick2, .cross2').hide();
+
+    $('#email').keyup(function() {
+        var re = /^(([^<>()[\]\\.,;:\s@\"]+(\.[^<>()[\]\\.;:\s@\"]+)*)|(\".+\"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/;
+        if (re.test($(this).val())) {
+            $('.tickemail').show();
+            $('.crossemail').hide();
+        } else {
+            $('.tickemail').hide();
+            $('.crossemail').show();
+        }
+    });
+
+    $('#password').keyup(function() {
+        checkPass();
+    });
+
+    function checkPass() {
+        var val = $('#password').val();
+        var meter = $('#meter');
+        var passType = $('#pass_type');
+        var no = 0;
+
+        if (val.length > 0) {
+            if (val.length <= 6) no = 1;
+            if (val.length > 6 && (val.match(/[a-z]/) || val.match(/\d/) || val.match(/.[!@,#$%^&*?,_,~,-,(,)/])) no = 2;
+            if (val.length > 6 && (val.match(/[a-z]/) && val.match(/\d+/) || (val.match(/\d+/) && val.match(/.[!@,#$%^&*?,_,~,-,(,)/]))) no = 3;
+            if (val.length > 6 && val.match(/[a-z]/) && val.match(/\d+/) && val.match(/.[!@,#$%^&*?,_,~,-,(,)/])) no = 4;
+
+            if (no === 1) {
+                $("#meter").animate({ width: '50px' }, 300);
+                meter.css("background-color", "red");
+                passType.text("Very Weak");
+            } else if (no === 2) {
+                $("#meter").animate({ width: '100px' }, 300);
+                meter.css("background-color", "#F5BCA9");
+                passType.text("Weak");
+            } else if (no === 3) {
+                $("#meter").animate({ width: '150px' }, 300);
+                meter.css("background-color", "#FF8000");
+                passType.text("Good");
+            } else if (no === 4) {
+                $("#meter").animate({ width: '200px' }, 300);
+                meter.css("background-color", "#00FF40");
+                passType.text("Strong");
+            }
+        } else {
+            meter.css("background-color", "");
+            passType.text("");
+        }
+    }
+
+    $('.confirm').keyup(function() {
+        var password = $('#password').val();
+        var confirmPassword = $('#confirmpassword').val();
+
+        if (password === confirmPassword) {
+            $('.tick1').show();
+            $('.cross1').hide();
+            $('.tick2').show();
+            $('.cross2').hide();
+        } else {
+            $('.tick1').hide();
+            $('.cross1').show();
+            $('.tick2').hide();
+            $('.cross2').show();
+        }
+    });
+});
+</script>
+
+</body>
+</html>

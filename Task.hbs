@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Code Editor and Chat</title>
+    <!-- Include Bootstrap CSS -->
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <!-- Include Font Awesome CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <!-- Include CodeMirror CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.8/codemirror.min.css">
+    <style>
+        #meter {
+            height: 10px;
+            background: #ddd;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="row">
+        <div class="col-md-8">
+            <form id="myform" name="myform" method="post" action="/compiled" target="_blank">
+                <textarea id="code" name="code">{{content}}</textarea>
+                <center>
+                    <div class="panel-heading">
+                        Language: 
+                        <select name="lang">
+                            <option value="C">C</option>
+                            <option value="C++">C++</option>
+                            <option value="Java">Java</option>
+                            <option value="Python">Python</option>
+                            <option value="CS">C#</option>
+                            <option value="VB">VB</option>
+                        </select>
+                    </div>
+                    <input class="btn btn-success" type="submit" value="Submit" name="submit"/>
+                </center>
+            </form>
+        </div>
+
+        <div class="col-md-4" id="chatbox">
+            <div class="panel panel-primary">
+                <!-- VIDEO CALL -->
+                <div id="video-container">
+                    <video autoplay id="second-video"></video>
+                    <video autoplay id="my-video" muted></video>
+                    <div id="step2">
+                        <p>Your ID: <span id="my-id"></span></p>
+                        <div class="form-inline">
+                            <input type="text" class="form-control" placeholder="Call User ID..." id="callto-id">
+                            <a href="#" class="btn btn-sm btn-success" id="make-call">Call</a>
+                        </div>
+                    </div>
+                    <div id="step3">
+                        <p>Talk to <span id="second-id">...</span></p>
+                        <a href="#" class="btn btn-sm btn-danger" id="end-call">End call</a>
+                    </div>
+                </div>
+
+                <!-- CHAT ROOM -->
+                <div class="panel-heading">
+                    CHAT ROOM
+                    <span class="pull-right" id="chatbox-username">
+                        {{#if user}}
+                            {{user.name}}
+                        {{/if}}
+                    </span>
+                </div>
+                <div class="panel-body">
+                    <ul class="media-list" style="height:200px; overflow-y:scroll" id="chatbox-listMessages"></ul>
+                </div>
+                <div class="panel-footer">
+                    <div class="input-group">
+                        <input type="text" class="form-control" placeholder="Enter message" id="userMessage"/>
+                        <span class="input-group-btn">
+                            <button type="button" class="btn btn-primary" onclick="sendMessage()">SEND</button>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<input type="hidden" value="[[roomId]]" id="roomid"/>
+
+<!-- Include jQuery -->
+<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+<!-- Include Bootstrap JS -->
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<!-- Include CodeMirror JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.8/codemirror.min.js"></script>
+<!-- Include Socket.IO -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.1.3/socket.io.min.js"></script>
+<!-- Include PeerJS -->
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.4.0/dist/peerjs.min.js"></script>
+
+<script>
+$(document).ready(function() {
+    var editor = CodeMirror.fromTextArea(document.getElementById("code"), {
+        lineNumbers: true,
+        theme: "monokai"
+    });
+
+    var socket = io.connect();
+
+    function init(str, revision, clients, serverAdapter) {
+        editor.setValue(str);
+        cmClient = new ot.EditorClient(
+            revision, clients, serverAdapter, new ot.CodeMirrorAdapter(editor)
+        );
+    }
+
+    socket.on('doc', function(obj) {
+        init(obj.str, obj.revision, obj.clients, new ot.SocketIOAdapter(socket));
+    });
+
+    var username = $("#chatbox-username").text().trim();
+    if (username === "") {
+        var userid = Math.floor(Math.random() * 9999).toString();
+        username = "{{#if user}}{{user.name}}{{else}}User{{/if}}" + " " + userid;
+        $("#chatbox-username").text(username);
+    }
+
+    var roomid = $('#roomid').val();
+    socket.emit('joinRoom', { room: roomid, username: username });
+
+    function userMessage(name, text) {
+        return (
+            '<li class="media">' +
+                '<div class="media-body">' +
+                    '<div class="media">' +
+                        '<div class="media-body">' +
+                            '<b>' + name + '</b>: ' + text +
+                            '<hr/>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</li>'
+        );
+    }
+
+    function sendMessage() {
+        var userMessageText = $('#userMessage').val();
+        socket.emit('chatMessage', { message: userMessageText, username: username });
+        $('#userMessage').val("");
+    }
+
+    socket.on('chatMessage', function(data) {
+        $('#chatbox-listMessages').append(userMessage(data.username, data.message));
+    });
+
+    // PeerJS object
+    var peer = new Peer(username + roomid, {
+        host: 'my-own-peer-network.herokuapp.com',
+        path: '/peerjs',
+        port: 443,
+        secure: true,
+        key: 'videocall',
+        debug: 3
+    });
+
+    peer.on('open', function() {
+        $('#my-id').text(peer.id);
+    });
+
+    peer.on('call', function(call) {
+        call.answer(window.localStream);
+        step3(call);
+    });
+
+    peer.on('error', function(err) {
+        alert(err.message);
+        step2();
+    });
+
+    $('#make-call').click(function() {
+        var call = peer.call($('#callto-id').val(), window.localStream);
+        step3(call);
+    });
+
+    $('#end-call').click(function() {
+        if (window.existingCall) {
+            window.existingCall.close();
+        }
+        step2();
+    });
+
+    function step1() {
+        navigator.mediaDevices.getUserMedia({ audio: true, video: true })
+            .then(function(stream) {
+                $('#my-video').prop('srcObject', stream);
+                window.localStream = stream;
+                step2();
+            })
+            .catch(function() {
+                $('#step1-error').show();
+            });
+    }
+
+    function step2() {
+        $('#step1, #step3').hide();
+        $('#step2').show();
+    }
+
+    function step3(call) {
+        if (window.existingCall) {
+            window.existingCall.close();
+        }
+        call.on('stream', function(stream) {
+            $('#second-video').prop('srcObject', stream);
+        });
+        window.existingCall = call;
+        $('#second-id').text(call.peer);
+        call.on('close', step2);
+        $('#step1, #step2').hide();
+        $('#step3').show();
+    }
+});
+</script>
+
+</body>
+</html>
